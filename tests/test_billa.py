@@ -231,7 +231,8 @@ def test_fetch_first_url_error_and_block_propagate():
     from bg_promos.http import HttpBlockedError
 
     with pytest.raises(httpx.HTTPStatusError):
-        _fetch(lambda r: httpx.Response(404), ["https://x.test/week", "https://x.test/upcoming"])
+        _fetch(lambda r: httpx.Response(500), ["https://x.test/week", "https://x.test/upcoming"])
+    assert _fetch(lambda r: httpx.Response(404), ["https://x.test/week", "https://x.test/upcoming"]) == []
 
     def blocked_second(request):
         return httpx.Response(403 if request.url.path == "/upcoming" else 200, text="<html></html>")
@@ -260,3 +261,78 @@ def test_glued_unit_is_split_and_sold_by_piece():
     prices = [{"kind": p.kind, "program": p.program, "min_qty": p.min_qty, "price_cents": p.price_cents,
                "discount_pct": p.discount_pct, "condition_text": p.condition_text} for p in o.prices]
     assert derive(prices, o.unit_text, o.name)["unit_price"] is None
+
+
+# ---- every brochure page is optional ----
+
+from bg_promos.sources.base import RawDocument  # noqa: E402
+from bg_promos.sources.billa import BillaSource  # noqa: E402
+
+WEEK_EMPTY = (FIXTURES / "billa_week_empty.html").read_text(encoding="utf-8")
+UPCOMING = (FIXTURES / "billa_upcoming_dec.html").read_text(encoding="utf-8")
+XMAS = (FIXTURES / "billa_xmas.html").read_text(encoding="utf-8")
+
+
+def _doc(html, name="b"):
+    return RawDocument(name, f"https://x.test/{name}", html.encode("utf-8"))
+
+
+def test_empty_weekly_with_non_empty_upcoming_is_ok():
+    offers = BillaSource().parse([_doc(WEEK_EMPTY, "w"), _doc(UPCOMING, "u")])
+    assert offers
+    assert {(o.valid_from, o.valid_to) for o in offers} == {(date(2026, 12, 10), date(2026, 12, 16))}
+
+
+def test_all_pages_empty_is_format_error():
+    with pytest.raises(SourceFormatError, match="no div.product rows"):
+        BillaSource().parse([_doc(WEEK_EMPTY, "w"), _doc(WEEK_EMPTY, "u")])
+    with pytest.raises(SourceFormatError):
+        BillaSource().parse([])  # every url answered 404
+
+
+def test_xmas_fixture_period_and_capital_ot():
+    offers = BillaSource().parse([_doc(XMAS, "x")])
+    assert offers
+    assert {(o.valid_from, o.valid_to) for o in offers} == {(date(2026, 12, 3), date(2026, 12, 30))}
+
+
+@pytest.mark.parametrize("word", ["От", "от", "ОТ"])
+def test_validity_header_capital_ot(word):
+    [o] = parse_brochure(_page(f"Валидност: {word} четвъртък 03.12. до сряда 30.12.2026 г.", ["Тестов продукт 1 кг"]))
+    assert (o.valid_from, o.valid_to) == (date(2026, 12, 3), date(2026, 12, 30))
+
+
+def test_headerless_page_skipped_when_another_page_has_offers_but_raises_alone():
+    headerless = _page(None, ["Тестов продукт 1 кг"])
+    good = _page(HEADER, ["Тестов продукт 1 кг"])
+    assert len(BillaSource().parse([_doc(headerless, "h"), _doc(good, "g")])) == 1
+    with pytest.raises(SourceFormatError, match="validity header"):
+        BillaSource().parse([_doc(headerless, "h")])
+
+
+def test_fetch_skips_404_on_first_url():
+    import httpx
+
+    def handler(request):
+        if request.url.path == "/week":
+            return httpx.Response(404)
+        return httpx.Response(200, text="<html></html>")
+
+    docs = _fetch(handler, ["https://x.test/week", "https://x.test/upcoming"])
+    assert [d.url for d in docs] == ["https://x.test/upcoming"]
+
+
+def test_default_urls_include_xmas_catalogue():
+    from bg_promos.sources.billa import DEFAULT_URLS
+
+    assert DEFAULT_URLS[2].endswith("/pre-xmas-catalogue") and len(DEFAULT_URLS) == 3
+
+
+def test_impossible_header_date_page_skipped_with_other_offers_but_raises_alone():
+    bad = _page("Валидност: от четвъртък 31.11. до сряда 30.12.2026 г.", ["Тестов продукт 1 кг"])
+    good = _page(HEADER, ["Тестов продукт 1 кг"])
+    with pytest.raises(SourceFormatError, match="invalid validity header date"):
+        parse_brochure(bad)
+    assert len(BillaSource().parse([_doc(bad, "b"), _doc(good, "g")])) == 1
+    with pytest.raises(SourceFormatError, match="invalid validity header date"):
+        BillaSource().parse([_doc(bad, "b")])

@@ -182,8 +182,9 @@ Non-secret settings live in `config.ini`; the file is looked up at `--config`, t
 | lidl / kaufland / billa | `enabled` | `true` | Switch a chain on/off |
 | lidl / kaufland / billa | `min_expected_offers` | 50 / 500 / 100 | Hard minimum; fewer offers = suspicious run |
 | lidl | `api_url`, `page_size`, `max_pages` | see file | API address and paging |
+| lidl | `campaign_pages`, `max_campaign_pages` | `true`, `60` | Also read the weekly campaign pages (`/c/.../a<ID>`) linked from the homepage (the search API no longer has them) |
 | kaufland | `url` | see file | Offers page |
-| billa | `urls` | see file | Comma-separated brochure pages |
+| billa | `urls` | see file | Comma-separated brochure pages (all optional; the pre-Christmas catalogue is collected only when published) |
 
 Environment variables (`.env`, template in `.env.example`):
 

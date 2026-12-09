@@ -182,8 +182,9 @@ pip install -r requirements-dev.txt && pip install -e .
 | lidl / kaufland / billa | `enabled` | `true` | Включить/выключить сеть |
 | lidl / kaufland / billa | `min_expected_offers` | 50 / 500 / 100 | Жёсткий минимум; меньше - запуск подозрительный |
 | lidl | `api_url`, `page_size`, `max_pages` | см. файл | Адрес API и постраничность |
+| lidl | `campaign_pages`, `max_campaign_pages` | `true`, `60` | Дополнительно читать недельные страницы кампаний (`/c/.../a<ID>`) с главной (в поисковом API их больше нет) |
 | kaufland | `url` | см. файл | Страница предложений |
-| billa | `urls` | см. файл | Страницы брошюр через запятую |
+| billa | `urls` | см. файл | Страницы брошюр через запятую (все необязательны; предпраздничный каталог собирается, только когда опубликован) |
 
 Переменные окружения (`.env`, шаблон в `.env.example`):
 

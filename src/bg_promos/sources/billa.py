@@ -33,6 +33,7 @@ CHAIN = "billa"
 DEFAULT_URLS = (
     "https://ssbbilla.site/catalog/sedmichna-broshura",
     "https://ssbbilla.site/catalog/predstoyashta-broshura",
+    "https://ssbbilla.site/catalog/pre-xmas-catalogue",
 )
 
 _SEP = r"\s+[-–]\s+"
@@ -52,8 +53,9 @@ _LOYALTY_PROGRAMS = {"само с billa card": "billa_card", "само с billa 
 
 _VALIDITY_RE = re.compile(
     r"Валидност:\s*от\s+\S+\s+(\d{1,2})\s*[.,]\s*(\d{1,2})\s*[.,]?\s+до\s+\S+\s+"
-    r"(\d{1,2})\s*[.,]\s*(\d{1,2})\s*[.,]\s*(\d{4})"
-)  # separators may be "." or "," ("от четвъртък 22,10, до сряда 28.10,2026 г.")
+    r"(\d{1,2})\s*[.,]\s*(\d{1,2})\s*[.,]\s*(\d{4})",
+    re.IGNORECASE,
+)  # "От"/"от" both occur; separators may be "." or "," ("от четвъртък 22,10, до сряда 28.10,2026 г.")
 # Item-level period inside the text: "от 15.10 до 21.10.2026 г." / "от 15,10,2026 до 28,10,2026".
 _ITEM_PERIOD_RE = re.compile(
     r"от\s+(\d{1,2})[.,](\d{1,2})(?:[.,](\d{4}))?[.,]?\s*(?:г\.)?\s*до\s+(\d{1,2})[.,](\d{1,2})[.,](\d{4})"
@@ -97,21 +99,33 @@ class BillaSource:
             except HttpBlockedError:
                 raise
             except httpx.HTTPStatusError as exc:
-                # Only a 404 on a later url means "no upcoming brochure yet"; anything else
+                # Every page is optional: a 404 means "not published (now)"; anything else
                 # (5xx, timeouts, ...) fails the whole run so the previous snapshot stays.
-                if i == 0 or exc.response.status_code != 404:
+                if exc.response.status_code != 404:
                     raise
-                log.info("BILLA: %s not published yet (404), skipping", url)
+                log.info("BILLA: %s not published (404), skipping", url)
                 continue
             docs.append(RawDocument(f"brochure-{i}", url, resp.content, resp.headers.get("content-type", "")))
         return docs
 
     def parse(self, docs: list[RawDocument]) -> list[Offer]:
+        """Every page is optional; the chain fails only when no page yields offers."""
         offers: dict[tuple, Offer] = {}
-        for idx, doc in enumerate(docs):
-            for offer in parse_brochure(doc.text, doc.url, required=(idx == 0)):
+        first_error: SourceFormatError | None = None
+        for doc in docs:
+            try:
+                page_offers = parse_brochure(doc.text, doc.url, required=False)
+            except SourceFormatError as exc:
+                log.warning("BILLA: skip page %s: %s", doc.url, exc)
+                first_error = first_error or exc
+                continue
+            for offer in page_offers:
                 key = (offer.source_key, offer.valid_from, offer.valid_to)
                 offers.setdefault(key, offer)  # same product listed twice -> keep first
+        if not offers:
+            if first_error:
+                raise first_error
+            raise SourceFormatError(f"BILLA: no div.product rows at any of {[d.url for d in docs] or list(self.urls)}")
         return list(offers.values())
 
 
@@ -133,7 +147,10 @@ def parse_brochure(html: str, url: str = "", *, required: bool = True) -> list[O
     period = None
     for t in texts:
         if m := _VALIDITY_RE.search(t):
-            period = _period_from_header(m)
+            try:
+                period = _period_from_header(m)
+            except ValueError as exc:
+                raise SourceFormatError(f"BILLA: invalid validity header date at {url}: {exc}") from exc
             break
     if period is None:
         raise SourceFormatError(f"BILLA: validity header not found at {url}")

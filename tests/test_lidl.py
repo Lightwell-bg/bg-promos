@@ -155,7 +155,7 @@ def test_pagination():
         page = dict(raw, offset=offset, items=items[offset:offset + 4], numFound=8)
         return httpx.Response(200, json=page)
 
-    source = LidlSource(page_size=4, max_pages=10)
+    source = LidlSource(page_size=4, max_pages=10, campaign_pages=False)
     with HttpClient("ua", delay_seconds=0, transport=httpx.MockTransport(handler), sleep=lambda s: None) as http:
         docs = source.fetch(http)
     assert seen_offsets == [0, 4]
@@ -189,3 +189,139 @@ def test_empty_page_before_numfound_is_format_error():
     with HttpClient("ua", delay_seconds=0, transport=httpx.MockTransport(handler), sleep=lambda s: None) as http:
         with pytest.raises(SourceFormatError, match="truncated"):
             source.fetch(http)
+
+
+# ---- campaign pages (weekly promos are no longer in the search index) ----
+
+CAMPAIGN_TODAY = date(2026, 12, 9)
+CAMPAIGN_LINKS = [
+    "https://www.lidl.bg/c/aktsiya/a10107965",
+    "https://www.lidl.bg/c/deluxe/a10104733",
+    "https://www.lidl.bg/c/lidl-plus-promotsii/a10039565",
+    "https://www.lidl.bg/c/store/plodove-i-zelenchutsi/a10074998",
+    "https://www.lidl.bg/c/top-marki-na-top-tseni/a10107966",
+]
+
+
+def campaign_doc(name="campaign-a10107965", content=None):
+    return RawDocument(name, "https://www.lidl.bg/c/aktsiya/a10107965", content or fixture_bytes("lidl_campaign.html"))
+
+
+def test_extract_campaign_links():
+    from bg_promos.sources.lidl import extract_campaign_links
+
+    # keeps multi-segment a-pages, dedupes (query/fragment/trailing slash), drops assets, s-pages, foreign hosts
+    assert extract_campaign_links(fixture_bytes("lidl_home.html").decode("utf-8")) == CAMPAIGN_LINKS
+
+
+def test_campaign_page_offers(source):
+    offers = source.parse([campaign_doc()], today=CAMPAIGN_TODAY)
+    ids = {o.source_key for o in offers}
+    assert ids == {"11467967", "11208576"}  # the plain item (11588819) is excluded
+    discounted = by_id(offers)["11467967"]
+    assert {p.kind for p in discounted.prices} >= {"regular", "promo"}
+    assert by_id(offers)["11208576"].price("loyalty") is not None
+
+
+def _search_page_with(g, title):
+    g = dict(g, fullTitle=title)
+    return RawDocument("page-0000", "u", json.dumps({"numFound": 1, "items": [{"gridbox": {"data": g}}]}).encode())
+
+
+def test_search_wins_over_campaign_for_same_product(source):
+    from bs4 import BeautifulSoup
+
+    html = fixture_bytes("lidl_campaign.html").decode("utf-8")
+    g = json.loads(BeautifulSoup(html, "html.parser").find(attrs={"data-grid-data": True})["data-grid-data"])
+    search = _search_page_with(g, "FROM SEARCH")
+    offers = source.parse([campaign_doc(), search], today=CAMPAIGN_TODAY)  # campaign listed first on purpose
+    assert len(offers) == 2
+    assert by_id(offers)[str(g["productId"])].name == "FROM SEARCH"
+
+
+def test_invalid_campaign_json_item_skipped(source):
+    html = fixture_bytes("lidl_campaign.html").decode("utf-8")
+    html = html.replace("</body>", '<div data-grid-data="{not json"></div><div data-grid-data="[1,2]"></div></body>')
+    offers = source.parse([campaign_doc(content=html.encode("utf-8"))], today=CAMPAIGN_TODAY)
+    assert len(offers) == 2
+
+
+def test_campaign_page_without_grid_items_is_fine(source):
+    assert source.parse([campaign_doc(content=b"<html><body>nothing</body></html>")], today=CAMPAIGN_TODAY) == []
+
+
+def _fetch_all(handler, **kwargs):
+    source = LidlSource(page_size=60, max_pages=5, **kwargs)
+    with HttpClient("ua", delay_seconds=0, transport=httpx.MockTransport(handler), sleep=lambda s: None) as http:
+        return source.fetch(http)
+
+
+def _handler(home, campaign_status=lambda path: 200, requested=None):
+    raw = json.loads(fixture_bytes("lidl_page.json"))
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if requested is not None:
+            requested.append(path)
+        if path == "/q/api/search":
+            return httpx.Response(200, json=dict(raw, numFound=len(raw["items"])))
+        if path == "/":
+            return home() if callable(home) else httpx.Response(200, text=home)
+        status = campaign_status(path)
+        if status != 200:
+            return httpx.Response(status)
+        return httpx.Response(200, content=fixture_bytes("lidl_campaign.html"), headers={"content-type": "text/html"})
+
+    return handler
+
+
+def test_fetch_collects_campaign_pages():
+    docs = _fetch_all(_handler(fixture_bytes("lidl_home.html").decode("utf-8")))
+    names = [d.name for d in docs]
+    assert names[0] == "page-0000"
+    assert names[1:] == [
+        "campaign-a10107965", "campaign-a10104733", "campaign-a10039565", "campaign-a10074998", "campaign-a10107966",
+    ]
+    assert not any(d.url.rstrip("/") == "https://www.lidl.bg" for d in docs)  # homepage is not stored
+
+
+def test_fetch_campaign_cap_exceeded_is_format_error():
+    with pytest.raises(SourceFormatError, match="exceed max_campaign_pages=2"):
+        _fetch_all(_handler(fixture_bytes("lidl_home.html").decode("utf-8")), max_campaign_pages=2)
+    # exactly at the cap is fine
+    docs = _fetch_all(_handler(fixture_bytes("lidl_home.html").decode("utf-8")), max_campaign_pages=5)
+    assert len([d for d in docs if d.name.startswith("campaign-")]) == 5
+
+
+def test_campaign_page_with_only_invalid_items_is_format_error(source):
+    html = '<html><body><div data-grid-data="{not json"></div><div data-grid-data="[1]"></div></body></html>'
+    with pytest.raises(SourceFormatError, match="no valid data-grid-data"):
+        source.parse([campaign_doc(content=html.encode("utf-8"))], today=CAMPAIGN_TODAY)
+
+
+def test_fetch_campaign_pages_disabled():
+    requested = []
+    docs = _fetch_all(_handler("", requested=requested), campaign_pages=False)
+    assert [d.name for d in docs] == ["page-0000"] and "/" not in requested
+
+
+def test_campaign_404_skipped():
+    docs = _fetch_all(
+        _handler(fixture_bytes("lidl_home.html").decode("utf-8"), lambda p: 404 if p.endswith("a10107965") else 200)
+    )
+    assert "campaign-a10107965" not in [d.name for d in docs]
+    assert len(docs) == 5  # search page + 4 campaign pages
+
+
+def test_campaign_server_error_propagates():
+    with pytest.raises(httpx.HTTPStatusError):
+        _fetch_all(_handler(fixture_bytes("lidl_home.html").decode("utf-8"), lambda p: 500))
+
+
+def test_homepage_without_links_or_404_falls_back_to_search_only(caplog):
+    docs = _fetch_all(_handler("<html><body><a href='/c/broshura/s10020060'>x</a></body></html>"))
+    assert [d.name for d in docs] == ["page-0000"]
+    assert "no campaign page links" in caplog.text
+    docs = _fetch_all(_handler(lambda: httpx.Response(404)))
+    assert [d.name for d in docs] == ["page-0000"]
+    assert len(LidlSource().parse(docs, today=TODAY)) == 6

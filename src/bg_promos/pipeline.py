@@ -105,6 +105,8 @@ def build_sources(settings: Settings) -> dict[str, Source]:
                 page_size=int(o.get("page_size", 60)),
                 max_pages=int(o.get("max_pages", 60)),
                 tz=settings.tz,
+                campaign_pages=str(o.get("campaign_pages", "true")).strip().lower() in ("1", "true", "yes", "on"),
+                max_campaign_pages=int(o.get("max_campaign_pages", 60)),
             )
         elif name == "kaufland":
             sources[name] = KauflandSource(url=o["url"], tz=settings.tz) if "url" in o else KauflandSource(tz=settings.tz)

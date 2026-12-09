@@ -14,8 +14,10 @@ import logging
 import re
 from datetime import date, datetime, timezone
 from typing import Any
+from urllib.parse import urljoin, urlsplit
 from zoneinfo import ZoneInfo
 
+import httpx
 from bs4 import BeautifulSoup
 
 from ..models import Offer, PriceCondition, pct_off, to_cents
@@ -26,6 +28,8 @@ log = logging.getLogger(__name__)
 CHAIN = "lidl"
 SITE = "https://www.lidl.bg"
 _PCT_RE = re.compile(r"(\d{1,3})\s*%")
+# Campaign pages: /c/<slug>[/<slug>...]/a<ID> (not /c/assets/..., not s-pages like /c/broshura/s10020060).
+_CAMPAIGN_RE = re.compile(r"^/c/(?:(?!assets/)[a-z0-9-]+/)+a(\d+)/?$")
 
 
 class LidlSource:
@@ -37,11 +41,15 @@ class LidlSource:
         page_size: int = 60,
         max_pages: int = 60,
         tz: ZoneInfo | str = "Europe/Sofia",
+        campaign_pages: bool = True,
+        max_campaign_pages: int = 60,
     ) -> None:
         self.api_url = api_url
         self.page_size = page_size
         self.max_pages = max_pages
         self.tz = ZoneInfo(tz) if isinstance(tz, str) else tz
+        self.campaign_pages = campaign_pages
+        self.max_campaign_pages = max_campaign_pages
 
     def fetch(self, http) -> list[RawDocument]:
         docs: list[RawDocument] = []
@@ -70,12 +78,50 @@ class LidlSource:
             raise SourceFormatError(
                 f"Lidl: stopped at max_pages={self.max_pages} with offset {offset} of {total} (truncated catalogue)"
             )
+        if self.campaign_pages:
+            docs.extend(self._fetch_campaign_pages(http))
+        return docs
+
+    def _fetch_campaign_pages(self, http) -> list[RawDocument]:
+        """Weekly promos live on campaign pages linked from the homepage, not in the search index."""
+        try:
+            home = http.get(f"{SITE}/")
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code != 404:
+                raise
+            log.warning("Lidl: homepage returned 404, campaign pages skipped")
+            return []
+        links = extract_campaign_links(home.text)
+        if not links:
+            log.warning("Lidl: no campaign page links found on the homepage")
+            return []
+        if len(links) > self.max_campaign_pages:
+            raise SourceFormatError(
+                f"Lidl: {len(links)} campaign pages on the homepage exceed "
+                f"max_campaign_pages={self.max_campaign_pages} (truncated catalogue)"
+            )
+        docs: list[RawDocument] = []
+        for url in links:
+            try:
+                resp = http.get(url)
+            except httpx.HTTPStatusError as exc:
+                if exc.response.status_code != 404:
+                    raise
+                log.info("Lidl: campaign page %s not found (404), skipping", url)
+                continue
+            a_id = _CAMPAIGN_RE.match(urlsplit(url).path).group(1)
+            docs.append(RawDocument(f"campaign-a{a_id}", url, resp.content, resp.headers.get("content-type", "")))
         return docs
 
     def parse(self, docs: list[RawDocument], today: date | None = None) -> list[Offer]:
         today = today or datetime.now(self.tz).date()
         offers: dict[tuple, Offer] = {}
-        for doc in docs:
+        # Search pages first so their data wins over campaign pages for the same product/dates.
+        ordered = sorted(docs, key=lambda d: d.name.startswith("campaign-"))
+        for doc in ordered:
+            if doc.name.startswith("campaign-"):
+                self._parse_campaign(doc, today, offers)
+                continue
             data = _load(doc)
             items = data["items"]
             parsed = 0
@@ -94,6 +140,31 @@ class LidlSource:
             if items and not parsed:
                 raise SourceFormatError(f"Lidl: no gridbox.data in items of {doc.name}")
         return list(offers.values())
+
+    def _parse_campaign(self, doc: RawDocument, today: date, offers: dict[tuple, Offer]) -> None:
+        soup = BeautifulSoup(doc.text, "html.parser")
+        total = bad = 0
+        for el in soup.find_all(attrs={"data-grid-data": True}):
+            total += 1
+            try:
+                g = json.loads(el["data-grid-data"])
+            except ValueError as exc:
+                log.warning("Lidl: %s: invalid data-grid-data JSON: %s", doc.name, exc)
+                bad += 1
+                continue
+            if not isinstance(g, dict):
+                log.warning("Lidl: %s: data-grid-data is not an object", doc.name)
+                bad += 1
+                continue
+            try:
+                offer = self._parse_item(g, today)
+            except (KeyError, TypeError, ValueError) as exc:
+                log.warning("Lidl: skip item %r: %s", g.get("productId"), exc)
+                continue
+            if offer:
+                offers.setdefault((offer.source_key, offer.valid_from, offer.valid_to), offer)
+        if total and bad == total:
+            raise SourceFormatError(f"Lidl: no valid data-grid-data on {doc.name}")
 
     def _parse_item(self, g: dict[str, Any], today: date) -> Offer | None:
         price = g.get("price") or {}
@@ -171,6 +242,19 @@ class LidlSource:
         if not epoch:
             return None
         return datetime.fromtimestamp(int(epoch), tz=timezone.utc).astimezone(self.tz).date()
+
+
+def extract_campaign_links(html: str) -> list[str]:
+    """Absolute, sorted, de-duplicated campaign page URLs (``/c/.../a<ID>``) found in ``html``."""
+    soup = BeautifulSoup(html, "html.parser")
+    found: set[str] = set()
+    for a in soup.find_all("a", href=True):
+        parts = urlsplit(urljoin(f"{SITE}/", a["href"].strip()))
+        if parts.scheme not in ("http", "https") or parts.netloc.lower() != "www.lidl.bg":
+            continue
+        if _CAMPAIGN_RE.match(parts.path):
+            found.add(f"{SITE}{parts.path.rstrip('/')}")
+    return sorted(found)
 
 
 def _load(doc: RawDocument) -> dict[str, Any]:
