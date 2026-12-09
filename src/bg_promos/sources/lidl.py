@@ -207,6 +207,9 @@ class LidlSource:
             reference = main if main is not None else lp_old  # plain shelf price when no old price
             if reference is not None and reference > loyalty.price_cents:
                 prices.append(PriceCondition("regular", reference))
+        elif (akcia_price := self._akcia_price(g, main)) is not None:
+            # Labelled «Акция» without an old price or percent: a promotion with an unknown reference.
+            prices.append(PriceCondition("promo", akcia_price))
         else:
             return None
         if loyalty:  # kept even without a known reference price: it is still a promotion
@@ -238,6 +241,18 @@ class LidlSource:
             },
         )
 
+    @staticmethod
+    def _akcia_price(g: dict[str, Any], main: int | None) -> int | None:
+        """Price of an item carrying the plain «Акция» label (shelf or regional), else None."""
+        if _is_akcia((g.get("price") or {}).get("discount")):
+            return main if main is not None else _region_price(g)
+        for region in _regions(g):
+            if _is_akcia(((region.get("currentPrice") or {}).get("discount"))):
+                if main is not None:
+                    return main
+                return to_cents((region.get("currentPrice") or {}).get("price"))
+        return None
+
     def _to_date(self, epoch: Any) -> date | None:
         if not epoch:
             return None
@@ -265,6 +280,24 @@ def _load(doc: RawDocument) -> dict[str, Any]:
     if not isinstance(data, dict) or not isinstance(data.get("items"), list) or "numFound" not in data:
         raise SourceFormatError(f"Lidl: {doc.name} has no items/numFound")
     return data
+
+
+def _regions(g: dict[str, Any]) -> list[dict[str, Any]]:
+    rp = g.get("regionsPrices")
+    if not isinstance(rp, dict):
+        return []
+    return [v for v in rp.values() if isinstance(v, dict)]
+
+
+def _is_akcia(discount: Any) -> bool:
+    return isinstance(discount, dict) and str(discount.get("discountText") or "").strip().casefold() == "акция"
+
+
+def _region_price(g: dict[str, Any]) -> int | None:
+    for region in _regions(g):
+        if _is_akcia((region.get("currentPrice") or {}).get("discount")):
+            return to_cents((region.get("currentPrice") or {}).get("price"))
+    return None
 
 
 def _lidl_plus_entries(g: dict[str, Any]) -> list[dict[str, Any]]:

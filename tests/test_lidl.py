@@ -217,10 +217,67 @@ def test_extract_campaign_links():
 def test_campaign_page_offers(source):
     offers = source.parse([campaign_doc()], today=CAMPAIGN_TODAY)
     ids = {o.source_key for o in offers}
-    assert ids == {"11467967", "11208576"}  # the plain item (11588819) is excluded
+    assert ids == {"11467967", "11208576", "11588819"}  # 11588819 only has the «Акция» label
     discounted = by_id(offers)["11467967"]
     assert {p.kind for p in discounted.prices} >= {"regular", "promo"}
     assert by_id(offers)["11208576"].price("loyalty") is not None
+
+
+def _campaign_item(product_id):
+    from bs4 import BeautifulSoup
+
+    html = fixture_bytes("lidl_campaign.html").decode("utf-8")
+    for el in BeautifulSoup(html, "html.parser").find_all(attrs={"data-grid-data": True}):
+        g = json.loads(el["data-grid-data"])
+        if str(g["productId"]) == product_id:
+            return g
+    raise AssertionError(product_id)
+
+
+def _parse_one(source, g):
+    page = {"numFound": 1, "items": [{"gridbox": {"data": g}}]}
+    return source.parse([RawDocument("page-0000", "u", json.dumps(page).encode())], today=CAMPAIGN_TODAY)
+
+
+def _with_label(g, text, show_discount=False):
+    g = json.loads(json.dumps(g))
+    for region in g["regionsPrices"].values():
+        d = region["currentPrice"]["discount"]
+        d["discountText"] = text
+        d["showDiscount"] = show_discount
+    g["price"].pop("discount", None)
+    return g
+
+
+def test_akcia_label_without_old_price_is_promo_only(source):
+    g = _campaign_item("11588819")
+    [o] = _parse_one(source, g)
+    assert [(p.kind, p.discount_pct) for p in o.prices] == [("promo", None)]
+    assert o.price("promo").price_cents == 511
+    assert o.price("regular") is None
+    assert (o.valid_from, o.valid_to) == (date(2026, 12, 7), date(2026, 12, 13))
+
+
+def test_akcia_label_only_in_region_with_price_fallback(source):
+    g = _campaign_item("11588819")
+    g["price"].pop("price")
+    [o] = _parse_one(source, g)
+    assert o.price("promo").price_cents == 511
+
+
+def test_akcia_label_without_any_price_is_dropped(source):
+    g = _campaign_item("11588819")
+    g["price"].pop("price")
+    for region in g["regionsPrices"].values():
+        region["currentPrice"].pop("price", None)
+    assert _parse_one(source, g) == []
+
+
+def test_unlabelled_and_percent_claim_items_stay_excluded(source):
+    g = _campaign_item("11588819")
+    assert _parse_one(source, _with_label(g, "")) == []
+    assert _parse_one(source, _with_label(g, "20% по-евтино", show_discount=False)) == []
+    assert _parse_one(source, _with_label(g, "2+1 безплатно")) == []
 
 
 def _search_page_with(g, title):
@@ -235,7 +292,7 @@ def test_search_wins_over_campaign_for_same_product(source):
     g = json.loads(BeautifulSoup(html, "html.parser").find(attrs={"data-grid-data": True})["data-grid-data"])
     search = _search_page_with(g, "FROM SEARCH")
     offers = source.parse([campaign_doc(), search], today=CAMPAIGN_TODAY)  # campaign listed first on purpose
-    assert len(offers) == 2
+    assert len(offers) == 3
     assert by_id(offers)[str(g["productId"])].name == "FROM SEARCH"
 
 
@@ -243,7 +300,7 @@ def test_invalid_campaign_json_item_skipped(source):
     html = fixture_bytes("lidl_campaign.html").decode("utf-8")
     html = html.replace("</body>", '<div data-grid-data="{not json"></div><div data-grid-data="[1,2]"></div></body>')
     offers = source.parse([campaign_doc(content=html.encode("utf-8"))], today=CAMPAIGN_TODAY)
-    assert len(offers) == 2
+    assert len(offers) == 3
 
 
 def test_campaign_page_without_grid_items_is_fine(source):
