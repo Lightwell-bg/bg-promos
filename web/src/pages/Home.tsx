@@ -15,6 +15,7 @@ import { useLang, useT } from "../i18n/LangContext";
 import { track } from "../platform/analytics";
 import { openExternal } from "../platform/openExternal";
 import { prefs } from "../platform/prefs";
+import pages from "../seo/pages.json";
 import styles from "./Page.module.css";
 
 const RAIL_LIMIT = 20;
@@ -61,6 +62,8 @@ export function Home() {
     return <HomeSkeleton />;
   }
   const catQuery = chain === "all" ? "" : `?chain=${chain}`;
+  // FAQ text is shared with the prerendered static page (single source: seo/pages.json).
+  const faq = pages[lang].home;
 
   const rail = (title: string, list: Offer[], to: string) => (
     <section className={styles.section} key={title}>
@@ -171,6 +174,20 @@ export function Home() {
           </div>
         </section>
       )}
+
+      <section className={styles.section} aria-labelledby="home-faq" data-testid="home-faq">
+        <h2 className={styles.sectionTitle} id="home-faq">
+          {faq.faqTitle}
+        </h2>
+        <div className={styles.faq}>
+          {faq.faq.map((item) => (
+            <details key={item.q} className={styles.faqItem}>
+              <summary className={styles.faqQ}>{item.q}</summary>
+              <p className={styles.faqA}>{item.a}</p>
+            </details>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }

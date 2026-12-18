@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import configparser
+import logging
 import os
 from dataclasses import dataclass, field
 from datetime import time
@@ -12,6 +13,16 @@ from zoneinfo import ZoneInfo
 from dotenv import load_dotenv
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+log = logging.getLogger(__name__)
+
+
+def clean_metrika_id(raw: str) -> str:
+    """Yandex Metrica counter id: digits only; anything else is treated as 'off' with a warning."""
+    value = (raw or "").strip()
+    if value and not (value.isascii() and value.isdigit()):
+        log.warning("yandex_metrika_id must be digits only; Yandex Metrica is off")
+        return ""
+    return value
 
 
 @dataclass(slots=True)
@@ -66,6 +77,9 @@ class Settings:
     bot_username: str = ""
     # ---- internal analytics (docs/ANALYTICS.md) ----
     clarity_id: str = ""
+    yandex_metrika_id: str = ""
+    google_verification_file: str = ""
+    yandex_verification_file: str = ""
     analytics_enabled: bool = True
     admin_cookie_secure: bool = True
     analytics_secret: str = ""
@@ -165,6 +179,9 @@ def load(path: str | os.PathLike[str] | None = None) -> Settings:
         cors_origins=web_list("cors_origins", defaults.cors_origins),
         ga4_id=web_str("ga4_id", ""),
         clarity_id=web_str("clarity_id", ""),
+        yandex_metrika_id=clean_metrika_id(web_str("yandex_metrika_id", "")),
+        google_verification_file=web_str("google_verification_file", ""),
+        yandex_verification_file=web_str("yandex_verification_file", ""),
         analytics_enabled=web_str("analytics_enabled", "true").lower() not in ("false", "0", "no", "off"),
         # BG_PROMOS_ADMIN_COOKIE_SECURE=0 overrides config.ini (local http runs only)
         admin_cookie_secure=(

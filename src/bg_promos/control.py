@@ -43,6 +43,11 @@ CREATE TABLE IF NOT EXISTS collect_requests (
     run_id        INTEGER
 );
 CREATE UNIQUE INDEX IF NOT EXISTS ux_req_pending ON collect_requests(chain) WHERE claimed_at IS NULL;
+CREATE TABLE IF NOT EXISTS site_settings (
+    key         TEXT PRIMARY KEY,
+    value       TEXT NOT NULL,              -- "" = explicitly off
+    updated_at  TEXT NOT NULL
+);
 """
 
 
@@ -148,6 +153,21 @@ class ControlStore:
     def reset_schedule(self, chain: str, expected_revision: int) -> int:
         """Back to config.ini; the row is kept so the revision keeps growing."""
         return self._write_schedule(chain, expected_revision, False, True, ())
+
+    # ---- site settings (analytics ids, verification files) --------------------------------
+    def all_site_settings(self) -> dict[str, sqlite3.Row]:
+        rows = self.conn.execute("SELECT key, value, updated_at FROM site_settings").fetchall()
+        return {r["key"]: r for r in rows}
+
+    def set_site_setting(self, key: str, value: str, now: datetime | str | None = None) -> None:
+        self.conn.execute(
+            "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+            (key, value, _iso(now)),
+        )
+
+    def delete_site_setting(self, key: str) -> None:
+        self.conn.execute("DELETE FROM site_settings WHERE key = ?", (key,))
 
     # ---- "collect now" requests ---------------------------------------------------------
     def request_run(self, chain: str, now: datetime | str | None = None) -> tuple[sqlite3.Row, bool]:

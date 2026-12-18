@@ -34,6 +34,13 @@ describe("pageMeta", () => {
     expect(pageMeta("bg", "/bg/offer/abc")).toBeNull();
     expect(pageMeta("bg", "/bg/legal/nope")).toBeNull();
   });
+  it("brochures texts mention METRO in both languages", () => {
+    for (const lang of ["bg", "ru"] as const) {
+      const b = pages[lang].brochures;
+      for (const s of [b.title, b.description, b.text]) expect(s).toContain("METRO");
+      expect(b.text).toContain("katalozi.bg");
+    }
+  });
   it("keeps titles and descriptions within search-friendly limits", () => {
     for (const lang of ["bg", "ru"] as const) {
       const all = [pages[lang].home, pages[lang].catalog, pages[lang].search, pages[lang].brochures, ...Object.values(pages[lang].legal)];

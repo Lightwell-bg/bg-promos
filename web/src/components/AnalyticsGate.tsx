@@ -5,6 +5,7 @@ import { useConfig } from "../data/ConfigContext";
 import type { AppConfig } from "../domain/types";
 import { installGlobalErrorHandlers, noopAnalytics, record, setAnalytics } from "../platform/analytics";
 import { clarityConsent, clarityIdentify, clarityTag, loadClarity, stopClarity } from "../platform/clarity";
+import { loadYandexMetrika, stopYandexMetrika, yandexMetrikaHit } from "../platform/yandexMetrika";
 import { useConsent } from "../platform/consent";
 import { getLang, reloadPage } from "../platform/document";
 import { isNativeShell } from "../platform/env";
@@ -22,8 +23,13 @@ import {
 import { landingSource } from "../domain/insightEvents";
 
 /** True when at least one analytics channel (GA4, Clarity, internal) is configured and this is the web build. */
-export function analyticsAvailable(cfg: Pick<AppConfig, "ga4_id" | "clarity_id" | "analytics_enabled">): boolean {
-  return (Boolean(cfg.ga4_id) || Boolean(cfg.clarity_id) || cfg.analytics_enabled === true) && !isNativeShell();
+export function analyticsAvailable(
+  cfg: Pick<AppConfig, "ga4_id" | "clarity_id" | "analytics_enabled"> & Pick<AppConfig, "yandex_metrika_id">,
+): boolean {
+  return (
+    (Boolean(cfg.ga4_id) || Boolean(cfg.clarity_id) || Boolean(cfg.yandex_metrika_id) || cfg.analytics_enabled === true) &&
+    !isNativeShell()
+  );
 }
 
 /** Clarity tags: only enum-like values (lang, platform, source kind, campaign label). */
@@ -41,16 +47,17 @@ function applyClarityTags(info: SessionInfo | null): void {
  * No consent (or a refusal) -> nothing is requested from anyone. The admin area is never tracked.
  */
 export function AnalyticsGate() {
-  const { ga4_id, clarity_id, analytics_enabled } = useConfig();
+  const { ga4_id, clarity_id, yandex_metrika_id, analytics_enabled } = useConfig();
   const consent = useConsent();
   const { pathname } = useLocation();
   const gaRef = useRef<GoogleAnalytics | null>(null);
-  const available = analyticsAvailable({ ga4_id, clarity_id, analytics_enabled });
+  const available = analyticsAvailable({ ga4_id, clarity_id, yandex_metrika_id, analytics_enabled });
   const consented = available && consent?.choice === "granted";
   const onAdmin = pathname.startsWith("/admin");
   const granted = consented && !onAdmin;
   const gaOn = granted && Boolean(ga4_id);
   const clarityOn = granted && Boolean(clarity_id);
+  const metrikaOn = granted && Boolean(yandex_metrika_id);
   const internalOn = granted && analytics_enabled === true;
   const consentGranted = consent?.choice === "granted";
 
@@ -111,6 +118,20 @@ export function AnalyticsGate() {
       reloadPage();
     }
   }, [clarityOn, clarity_id]);
+
+  // Yandex Metrica: loaded once after consent (webvisor off); the tag cannot be unloaded.
+  useEffect(() => {
+    if (metrikaOn && yandex_metrika_id) {
+      loadYandexMetrika(yandex_metrika_id);
+    } else if (stopYandexMetrika()) {
+      reloadPage();
+    }
+  }, [metrikaOn, yandex_metrika_id]);
+
+  // SPA page views for Metrica (path only), declared after the loader so init runs first.
+  useEffect(() => {
+    if (metrikaOn) yandexMetrikaHit(pathname);
+  }, [metrikaOn, pathname]);
 
   return null;
 }

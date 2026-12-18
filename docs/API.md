@@ -96,6 +96,7 @@ for a cheap freshness check.
 {
   "ga4_id": "G-XXXXXXX or null",
   "clarity_id": "Microsoft Clarity project id or null (config.ini [web] clarity_id)",
+  "yandex_metrika_id": "Yandex Metrica counter id (digits) or null (config.ini [web] yandex_metrika_id)",
   "analytics_enabled": true,
   "contact_email": "info@centerai.eu",
   "operator": "CenterAI",
@@ -204,6 +205,17 @@ an unknown chain is `404`; an unavailable control DB is `503`. Run timestamps ar
   `collect --scheduled` claims it atomically and runs the chain.
   `last_request.status` is the run status (`ok`, `suspicious`, `failed`) or `interrupted` when the collector crashed after
   claiming the request (closed at the start of the next scheduled run; it is not re-run automatically).
+
+### Site settings admin API ("Настройки")
+Same auth as above. Overrides of the `config.ini [web]` analytics IDs and verification file names live in `data/control.sqlite3`;
+an unavailable control DB is `503`. Keys (fixed order): `ga4_id`, `clarity_id`, `yandex_metrika_id`, `google_verification_file`,
+`yandex_verification_file`. Item: `{"key", "effective", "config_value", "overridden", "updated_at"}`.
+
+- `GET /api/admin/settings` -> `{"items": [item x5]}`.
+- `PUT /api/admin/settings/{key}` `{"value": str}` -> the item. An empty string is an "off" override. `422 {"detail": "invalid <key>: <hint>"}`
+  for a bad value (GA4 `G-XXXX`, Clarity `[a-z0-9]{6,20}`, Metrica digits, `google<hex>.html`, `yandex_<hex>.html`).
+- `DELETE /api/admin/settings/{key}` -> the item with `overridden: false` (back to `config.ini`).
+- Verification files are served publicly at `https://promos.centerai.eu/<file name>`; `GET /api/v1/config` returns the effective IDs (cached up to 30 s).
 
 ## CORS
 Allowed origins from `config.ini [web] cors_origins` (default: the site URL,

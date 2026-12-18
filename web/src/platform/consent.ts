@@ -7,21 +7,34 @@ export interface ConsentRecord {
   choice: ConsentChoice;
   /** Epoch ms when the choice was made. */
   at: number;
+  /** Consent text version the choice was given for. */
+  version: number;
 }
+
+/**
+ * Version of the consent text. Bump it whenever a service is added to what the consent covers.
+ * v2 covers: internal stats, Google Analytics 4, Microsoft Clarity, Yandex Metrica.
+ * A stored choice without this version (or with a lower one) counts as "not decided".
+ */
+export const CONSENT_VERSION = 2;
 
 /** The choice is asked again after 12 months. */
 export const CONSENT_TTL_MS = 365 * 86_400_000;
 const PREF = "consent";
 
-/** Reads the stored choice; null when missing, malformed or older than 12 months. */
+/**
+ * Reads the stored choice; null when missing, malformed, older than 12 months, or given for an
+ * older consent text version (the old format without a version parses fine and yields null).
+ */
 export function readConsent(now: number = Date.now()): ConsentRecord | null {
   const v = prefs.get<unknown>(PREF, null);
   if (!v || typeof v !== "object") return null;
-  const { choice, at } = v as Partial<ConsentRecord>;
+  const { choice, at, version } = v as Partial<ConsentRecord>;
   if (choice !== "granted" && choice !== "denied") return null;
   if (typeof at !== "number" || !Number.isFinite(at)) return null;
+  if (typeof version !== "number" || !Number.isFinite(version) || version < CONSENT_VERSION) return null;
   if (now - at > CONSENT_TTL_MS) return null;
-  return { choice, at };
+  return { choice, at, version };
 }
 
 const listeners = new Set<() => void>();
@@ -71,7 +84,7 @@ function subscribe(cb: () => void): () => void {
 
 /** Stores the choice with a timestamp (platform storage) and notifies subscribers. */
 export function saveConsent(choice: ConsentChoice, now: number = Date.now()): void {
-  prefs.set(PREF, { choice, at: now });
+  prefs.set(PREF, { choice, at: now, version: CONSENT_VERSION });
   snapshot = readConsent(now);
   listeners.forEach((l) => l());
 }

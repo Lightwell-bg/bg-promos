@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { parseMetroBrochures } from "../hooks/useMetroBrochures";
 import { renderWithCart } from "../test/cartHarness";
 import type { AppConfig } from "../domain/types";
+import pages from "../seo/pages.json";
 import { Brochures } from "./Brochures";
 import { Home } from "./Home";
 
@@ -82,5 +83,12 @@ describe("METRO on pages", () => {
     await renderWithCart(<Home />, { config: {} });
     await screen.findByRole("link", { name: "BILLA" });
     expect(screen.queryByTestId("home-metro-card")).toBeNull();
+  });
+
+  it("Home renders the FAQ from seo/pages.json", async () => {
+    await renderWithCart(<Home />, { config: {} });
+    const faq = await screen.findByTestId("home-faq");
+    expect(faq).toHaveTextContent(pages.bg.home.faqTitle);
+    for (const f of pages.bg.home.faq) expect(faq).toHaveTextContent(f.q);
   });
 });

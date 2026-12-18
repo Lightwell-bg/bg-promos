@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createGoogleAnalytics, deleteGaCookies, mapEvent } from "./ga";
-import { CONSENT_TTL_MS, readConsent, saveConsent } from "./consent";
+import { CONSENT_TTL_MS, CONSENT_VERSION, readConsent, saveConsent } from "./consent";
 import { prefs } from "./prefs";
 
 const ID = "G-TEST123";
@@ -145,10 +145,14 @@ describe("consent storage", () => {
     expect(readConsent()).toBeNull();
     const t0 = Date.UTC(2026, 0, 1);
     saveConsent("granted", t0);
-    expect(readConsent(t0 + 1000)).toEqual({ choice: "granted", at: t0 });
+    expect(readConsent(t0 + 1000)).toEqual({ choice: "granted", at: t0, version: CONSENT_VERSION });
     expect(readConsent(t0 + CONSENT_TTL_MS - 1)).not.toBeNull();
     expect(readConsent(t0 + CONSENT_TTL_MS + 1)).toBeNull();
-    prefs.set("consent", { choice: "maybe", at: t0 });
+    prefs.set("consent", { choice: "maybe", at: t0, version: CONSENT_VERSION });
+    expect(readConsent(t0)).toBeNull();
+    prefs.set("consent", { choice: "granted", at: t0 }); // old format without a version
+    expect(readConsent(t0)).toBeNull();
+    prefs.set("consent", { choice: "denied", at: t0, version: CONSENT_VERSION - 1 });
     expect(readConsent(t0)).toBeNull();
     prefs.remove("consent");
   });

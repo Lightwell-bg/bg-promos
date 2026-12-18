@@ -27,6 +27,7 @@ from .catalog import CatalogCache, build_meta
 from .collection_api import build_collection_router
 from .db import db_available
 from .report import ReportIn, ReportService
+from .site_settings_api import SiteSettingsService, build_site_settings_router
 
 log = logging.getLogger(__name__)
 
@@ -88,6 +89,9 @@ def create_app(
     app.state.analytics = analytics
     app.include_router(build_router(analytics))
     app.include_router(build_collection_router(analytics))
+    site_settings = SiteSettingsService(settings, analytics.now)
+    app.state.site_settings = site_settings
+    app.include_router(build_site_settings_router(analytics, site_settings))
 
     @app.middleware("http")
     async def admin_no_store(request: Request, call_next):
@@ -147,8 +151,9 @@ def create_app(
             metro = {}
         return JSONResponse(
             {
-                "ga4_id": settings.ga4_id or None,
-                "clarity_id": settings.clarity_id or None,
+                "ga4_id": site_settings.effective("ga4_id") or None,
+                "clarity_id": site_settings.effective("clarity_id") or None,
+                "yandex_metrika_id": site_settings.effective("yandex_metrika_id") or None,
                 "analytics_enabled": settings.analytics_enabled,
                 "contact_email": settings.contact_email,
                 "operator": settings.operator,

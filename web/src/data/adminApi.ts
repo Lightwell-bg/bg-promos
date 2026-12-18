@@ -710,6 +710,69 @@ export function resetSchedule(chain: string, revision: number): Promise<Schedule
   return scheduleCall("DELETE", `/api/admin/collection/schedule/${encodeURIComponent(chain)}?revision=${revision}`);
 }
 
+// ---- "Настройки" (docs/API.md: /api/admin/settings) ------------------------------------------
+
+export type SettingKey =
+  | "ga4_id"
+  | "clarity_id"
+  | "yandex_metrika_id"
+  | "google_verification_file"
+  | "yandex_verification_file";
+
+export interface SiteSetting {
+  key: string;
+  effective: string;
+  configValue: string;
+  overridden: boolean;
+  updatedAt: string | null;
+}
+
+function toSetting(v: unknown): SiteSetting {
+  const o = obj(v);
+  return {
+    key: typeof o.key === "string" ? o.key : "",
+    effective: typeof o.effective === "string" ? o.effective : "",
+    configValue: typeof o.config_value === "string" ? o.config_value : "",
+    overridden: o.overridden === true,
+    updatedAt: str(o.updated_at),
+  };
+}
+
+/** Result of a settings write: saved, rejected by the server (422, with its hint) or control DB unavailable (503). */
+export type SettingOutcome =
+  | { kind: "ok"; item: SiteSetting }
+  | { kind: "invalid"; detail: string }
+  | { kind: "unavailable" };
+
+async function settingCall(method: string, key: string, body?: unknown): Promise<SettingOutcome> {
+  try {
+    return { kind: "ok", item: toSetting(await request(method, `/api/admin/settings/${encodeURIComponent(key)}`, body)) };
+  } catch (e) {
+    if (e instanceof AdminHttpError && e.status === 422) {
+      const detail = obj(e.body).detail;
+      return { kind: "invalid", detail: typeof detail === "string" ? detail : "Некорректное значение" };
+    }
+    if (e instanceof AdminHttpError && e.status === 503) return { kind: "unavailable" };
+    throw e;
+  }
+}
+
+/** GET /api/admin/settings -> {items: [...]}. Throws AdminHttpError (503 = control DB unavailable). */
+export async function getSettings(): Promise<SiteSetting[]> {
+  const d = obj(await request("GET", "/api/admin/settings"));
+  return arr(d.items).map(toSetting);
+}
+
+/** PUT /api/admin/settings/{key} {value}; an empty value = "off" override. */
+export function saveSetting(key: string, value: string): Promise<SettingOutcome> {
+  return settingCall("PUT", key, { value });
+}
+
+/** DELETE /api/admin/settings/{key}: back to config.ini. */
+export function resetSetting(key: string): Promise<SettingOutcome> {
+  return settingCall("DELETE", key);
+}
+
 /** POST /api/admin/collection/run/{chain} -> {request:{id, requested_at}, created}. */
 export async function requestRun(chain: string): Promise<{ created: boolean; requestedAt: string | null }> {
   const d = obj(await request("POST", `/api/admin/collection/run/${encodeURIComponent(chain)}`));

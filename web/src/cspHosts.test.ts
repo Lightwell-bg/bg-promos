@@ -38,6 +38,15 @@ describe("offer images", () => {
   });
 });
 
+describe("Yandex Metrica", () => {
+  it("script-src allows the tag hosts", () => {
+    expect(directive("script-src")).toEqual(expect.arrayContaining(["https://mc.yandex.ru", "https://yastatic.net", "'self'"]));
+  });
+  it.each(["connect-src", "img-src"])("%s allows mc.yandex.ru and mc.yandex.com", (name) => {
+    expect(directive(name)).toEqual(expect.arrayContaining(["https://mc.yandex.ru", "https://mc.yandex.com", "'self'"]));
+  });
+});
+
 describe("Microsoft Clarity", () => {
   it.each(["script-src", "connect-src", "img-src"])("%s allows clarity.ms and keeps the rest", (name) => {
     const hosts = directive(name);

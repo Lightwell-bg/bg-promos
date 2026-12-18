@@ -79,6 +79,22 @@ export function alternates(p) {
   ];
 }
 
+/** FAQPage structured data from the shared Q&A list (plain text answers). */
+export function faqJsonLd(lang, faq) {
+  const data = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    inLanguage: lang,
+    mainEntity: faq.map((f) => ({
+      "@type": "Question",
+      name: f.q,
+      acceptedAnswer: { "@type": "Answer", text: f.a },
+    })),
+  };
+  // "<" is escaped so the JSON can never close the script element.
+  return JSON.stringify(data).replace(/</g, "\\u003c");
+}
+
 function jsonLd(lang) {
   const data = {
     "@context": "https://schema.org",
@@ -86,6 +102,7 @@ function jsonLd(lang) {
     name: "BG Promos",
     url: `${SITE}/${lang}`,
     inLanguage: lang,
+    publisher: { "@type": "Organization", name: "CenterAI", url: SITE },
     potentialAction: {
       "@type": "SearchAction",
       target: { "@type": "EntryPoint", urlTemplate: `${SITE}/${lang}/search?q={search_term_string}` },
@@ -96,7 +113,7 @@ function jsonLd(lang) {
   return JSON.stringify(data).replace(/</g, "\\u003c");
 }
 
-function headTags({ title, description, canonical, lang, alts, locale, localeAlt, withLd }) {
+function headTags({ title, description, canonical, lang, alts, locale, localeAlt, withLd, faq }) {
   const image = `${SITE}/og-image.png`;
   const lines = [
     `<title>${esc(title)}</title>`,
@@ -119,6 +136,7 @@ function headTags({ title, description, canonical, lang, alts, locale, localeAlt
     `<meta name="twitter:image" content="${image}" />`,
   ];
   if (withLd) lines.push(`<script type="application/ld+json">${jsonLd(lang)}</script>`);
+  if (faq && faq.length) lines.push(`<script type="application/ld+json">${faqJsonLd(lang, faq)}</script>`);
   return lines.map((l) => `    ${l}`).join("\n");
 }
 
@@ -143,6 +161,10 @@ function staticBlock(p, pages, categories) {
   }
   const legal = LEGAL.map((l) => link(`/${lang}/legal/${l}`, pages[lang].legal[l].h1));
   sections.push(`<nav aria-label="${esc(L.nav.legal)}"><ul>${legal.join("")}</ul></nav>`);
+  if (p.kind === "home" && L.home.faq?.length) {
+    const qa = L.home.faq.map((f) => `<dt>${esc(f.q)}</dt><dd>${esc(f.a)}</dd>`).join("");
+    sections.push(`<section><h2>${esc(L.home.faqTitle)}</h2><dl>${qa}</dl></section>`);
+  }
   sections.push(`<p><a href="${esc(otherLangPath(p))}" hreflang="${other}">${other.toUpperCase()}</a></p>`);
   return `<div id="seo-static">
       <main>
@@ -183,6 +205,7 @@ export function renderPage(template, p, pages, categories) {
     locale: LOCALE[lang],
     localeAlt: LOCALE[lang === "bg" ? "ru" : "bg"],
     withLd: p.kind === "home",
+    faq: p.kind === "home" ? pages[lang].home.faq : null,
   });
   return renderShell(template, { lang, head, body: staticBlock(p, pages, categories) });
 }
@@ -240,6 +263,64 @@ export function renderRobots() {
   return `User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${SITE}/sitemap.xml\n`;
 }
 
+const LLMS = {
+  bg: {
+    heading: "Български",
+    summary:
+      "BG Promos е безплатен агрегатор на актуалните промоции на Lidl, Kaufland и BILLA в България. Брошурите на METRO са само връзки (PDF от katalozi.bg), цените на METRO не са в търсенето и количката.",
+    data: [
+      "Цените са в евро (EUR); левовете (BGN) се показват по фиксирания курс 1 EUR = 1,95583 BGN.",
+      "Промоционалните цени, цените с карта за лоялност и цените при покупка на няколко броя се показват отделно.",
+      "Данните се събират от публичните страници на веригите няколко пъти на ден; всяка оферта съдържа връзка към източника.",
+    ],
+    pagesTitle: "Основни страници",
+    legalTitle: "Правна информация",
+    contactTitle: "Telegram",
+    telegram: "Telegram Mini App и бот за промоциите и количката",
+  },
+  ru: {
+    heading: "Русский",
+    summary:
+      "BG Promos — бесплатный агрегатор актуальных акций Lidl, Kaufland и BILLA в Болгарии. Брошюры METRO даны только ссылками (PDF с katalozi.bg), цены METRO не входят в поиск и корзину.",
+    data: [
+      "Цены в евро (EUR); леву (BGN) показываются по фиксированному курсу 1 EUR = 1,95583 BGN.",
+      "Акционные цены, цены по карте лояльности и цены при покупке нескольких штук показываются отдельно.",
+      "Данные собираются с публичных страниц сетей несколько раз в день; у каждого предложения есть ссылка на источник.",
+    ],
+    pagesTitle: "Основные страницы",
+    legalTitle: "Правовая информация",
+    contactTitle: "Telegram",
+    telegram: "Telegram Mini App и бот с акциями и корзиной",
+  },
+};
+
+/** llms.txt (llmstxt.org): H1, blockquote summary, then H2 sections with markdown link lists. */
+export function renderLlms(pages) {
+  const lines = ["# BG Promos", ""];
+  lines.push(`> ${LLMS.bg.summary}`, `>`, `> ${LLMS.ru.summary}`, "");
+  for (const lang of LANGS) {
+    const T = LLMS[lang];
+    const L = pages[lang];
+    lines.push(`## ${T.heading}: ${T.pagesTitle}`, "");
+    for (const k of ["home", "catalog", "search", "brochures"]) {
+      const url = k === "home" ? `${SITE}/${lang}` : `${SITE}/${lang}/${k}`;
+      lines.push(`- [${L.nav[k]}](${url}): ${L[k].description}`);
+    }
+    lines.push("");
+    lines.push(`## ${T.heading}: ${T.legalTitle}`, "");
+    for (const l of LEGAL) lines.push(`- [${L.legal[l].h1}](${SITE}/${lang}/legal/${l}): ${L.legal[l].description}`);
+    lines.push("");
+    lines.push(`## ${T.heading}: Data`, "");
+    for (const d of T.data) lines.push(`- ${d}`);
+    lines.push("");
+  }
+  lines.push("## Telegram", "");
+  lines.push(`- [@promoseubot](https://t.me/promoseubot): ${LLMS.bg.telegram} / ${LLMS.ru.telegram}`, "");
+  lines.push("## Optional", "");
+  lines.push(`- [Sitemap](${SITE}/sitemap.xml): all public pages`, "");
+  return lines.join("\n");
+}
+
 async function writePage(dist, urlPath, html) {
   const dir = path.join(dist, ...urlPath.split("/").filter(Boolean));
   await mkdir(dir, { recursive: true });
@@ -256,7 +337,8 @@ export async function run(distDir = path.join(root, "dist")) {
   const lastmod = new Date().toISOString().slice(0, 10);
   await writeFile(path.join(distDir, "sitemap.xml"), renderSitemap(list, lastmod), "utf-8");
   await writeFile(path.join(distDir, "robots.txt"), renderRobots(), "utf-8");
-  console.log(`prerender: ${list.length} pages + root.html, sitemap.xml (${list.length + 1} URLs), robots.txt`);
+  await writeFile(path.join(distDir, "llms.txt"), renderLlms(pages), "utf-8");
+  console.log(`prerender: ${list.length} pages + root.html, sitemap.xml (${list.length + 1} URLs), robots.txt, llms.txt`);
   return list.length;
 }
 

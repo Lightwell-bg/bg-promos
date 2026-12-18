@@ -10,7 +10,8 @@ import { ConfigProvider, FALLBACK_CONFIG } from "../data/ConfigContext";
 import { LangProvider } from "../i18n/LangContext";
 import { noopAnalytics, record, setAnalytics } from "../platform/analytics";
 import { resetClarityForTests } from "../platform/clarity";
-import { resetConsentCache } from "../platform/consent";
+import { resetYandexMetrikaForTests } from "../platform/yandexMetrika";
+import { CONSENT_VERSION, resetConsentCache } from "../platform/consent";
 import { reloadPage } from "../platform/document";
 import { AID_KEY, flush, getSessionInfo, resetInsightsForTests } from "../platform/insights";
 import { prefs } from "../platform/prefs";
@@ -108,6 +109,7 @@ beforeEach(() => {
   resetConsentCache();
   resetInsightsForTests();
   resetClarityForTests();
+  resetYandexMetrikaForTests();
   window.history.replaceState(null, "", "/bg");
   installFetch();
 });
@@ -115,6 +117,7 @@ afterEach(() => {
   cleanup();
   resetInsightsForTests();
   resetClarityForTests();
+  resetYandexMetrikaForTests();
   setAnalytics(noopAnalytics);
   vi.unstubAllGlobals();
 });
@@ -130,10 +133,22 @@ describe("analytics consent gating", () => {
     expect(record("cart_add", { offer_id: "a", chain: "lidl", category: "x" })).toBe(false);
   });
 
+  it("a stored 'granted' in the old format (no version) is not a consent: banner shown, nothing loaded", async () => {
+    prefs.set("consent", { choice: "granted", at: Date.now() });
+    resetConsentCache();
+    setup();
+    expect(screen.getAllByRole("button", { name: "Приемам" }).length).toBeGreaterThan(0);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(calls.filter((c) => c.url.includes("/analytics/"))).toHaveLength(0);
+    expect(claritySrc()).toHaveLength(0);
+    expect(document.querySelectorAll('script[src*="mc.yandex.ru"]')).toHaveLength(0);
+    expect(localStorage.getItem(AID_KEY)).toBeNull();
+  });
+
   it("the banner is shown for internal analytics alone (no GA4 id)", () => {
     setup({ config: { clarity_id: null } });
     expect(screen.getAllByRole("button", { name: "Приемам" }).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/GA4, Microsoft Clarity и вътрешна статистика/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/GA4, Microsoft Clarity, Яндекс Метрика и вътрешна статистика/).length).toBeGreaterThan(0);
   });
 
   it("no banner when nothing is configured", () => {
@@ -172,7 +187,7 @@ describe("analytics consent gating", () => {
   });
 
   it("StrictMode double mount with a stored consent: one session and one catalog_loaded", async () => {
-    prefs.set("consent", { choice: "granted", at: Date.now() });
+    prefs.set("consent", { choice: "granted", at: Date.now(), version: CONSENT_VERSION });
     resetConsentCache();
     setup({ strict: true });
     await waitFor(() => expect(getSessionInfo()).not.toBeNull());
@@ -250,5 +265,58 @@ describe("analytics consent gating", () => {
     await userEvent.click(screen.getAllByRole("button", { name: "Приемам" })[0]);
     await new Promise((r) => setTimeout(r, 30));
     expect(screen.getByRole("switch")).toHaveAttribute("aria-checked", "true");
+  });
+});
+
+describe("Yandex Metrica gating", () => {
+  const ymScripts = () => document.querySelectorAll('script[src*="mc.yandex.ru"]');
+  const ymQueue = () =>
+    (((window as unknown as { ym?: { a?: ArrayLike<unknown>[] } }).ym?.a ?? []) as ArrayLike<unknown>[]).map((a) =>
+      Array.from(a),
+    );
+  const cfg = { clarity_id: null, yandex_metrika_id: "12345678" };
+
+  it("not loaded before consent or after a refusal", async () => {
+    setup({ config: cfg });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(ymScripts()).toHaveLength(0);
+    await userEvent.click(screen.getAllByRole("button", { name: "Отказвам" })[0]);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(ymScripts()).toHaveLength(0);
+  });
+
+  it("not loaded without an id or with an invalid id, even after consent", async () => {
+    setup({ config: { clarity_id: null, yandex_metrika_id: null } });
+    await userEvent.click(screen.getAllByRole("button", { name: "Приемам" })[0]);
+    await waitFor(() => expect(getSessionInfo()).not.toBeNull());
+    expect(ymScripts()).toHaveLength(0);
+    cleanup();
+    resetConsentCache();
+    prefs.set("consent", { choice: "granted", at: Date.now(), version: CONSENT_VERSION });
+    resetConsentCache();
+    setup({ config: { clarity_id: null, yandex_metrika_id: "abc" } });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(ymScripts()).toHaveLength(0);
+  });
+
+  it("loaded once after consent, sends a hit per route change, never on /admin", async () => {
+    setup({ config: cfg });
+    await userEvent.click(screen.getAllByRole("button", { name: "Приемам" })[0]);
+    await waitFor(() => expect(ymScripts()).toHaveLength(1));
+    expect(ymQueue().filter((a) => a[1] === "init")).toHaveLength(1);
+    expect(ymQueue().filter((a) => a[1] === "hit").map((a) => a[2])).toEqual([`${window.location.origin}/bg`]);
+    await userEvent.click(screen.getByText("go-admin"));
+    expect(reloadPage).toHaveBeenCalledTimes(1); // the running counter cannot be unloaded
+    await userEvent.click(screen.getByText("go-bg"));
+    expect(ymScripts()).toHaveLength(1);
+    expect(ymQueue().filter((a) => a[1] === "hit")).toHaveLength(1);
+  });
+
+  it("withdrawing consent stops the counter with a hard reload", async () => {
+    setup({ config: cfg });
+    await userEvent.click(screen.getAllByRole("button", { name: "Приемам" })[0]);
+    await waitFor(() => expect(ymScripts()).toHaveLength(1));
+    await userEvent.click(screen.getByRole("switch"));
+    expect(reloadPage).toHaveBeenCalledTimes(1);
   });
 });

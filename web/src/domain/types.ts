@@ -105,6 +105,8 @@ export interface AppConfig {
   ga4_id: string | null;
   /** Microsoft Clarity project id; empty/absent = Clarity disabled. */
   clarity_id?: string | null;
+  /** Yandex Metrica counter id (digits); empty/absent = Metrica disabled. */
+  yandex_metrika_id?: string | null;
   /** Internal analytics (docs/ANALYTICS.md) on the server; absent (old server / cached config) = off. */
   analytics_enabled?: boolean;
   contact_email: string;

@@ -5,6 +5,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { run } from "../../scripts/prerender.mjs";
 import categories from "./categories.json";
+import pages from "./pages.json";
 
 const TEMPLATE = `<!doctype html>
 <html lang="bg">
@@ -66,6 +67,38 @@ describe("prerender", () => {
     expect(html).toContain('<div id="root"></div>');
     expect(html).toMatch(/<div id="seo-static">[\s\S]*<h1>/);
     expect(html).not.toContain("<noscript");
+  });
+
+  it("home page: FAQ text and a valid FAQPage JSON-LD matching pages.json", async () => {
+    for (const lang of ["bg", "ru"] as const) {
+      const html = await read(`${lang}/index.html`);
+      const faq = pages[lang].home.faq;
+      expect(faq.length).toBeGreaterThanOrEqual(6);
+      for (const f of faq) expect(html).toContain(f.q);
+      const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+      const site = blocks.find((b) => b["@type"] === "WebSite");
+      expect(site.inLanguage).toBe(lang);
+      expect(site.url).toBe(`https://promos.centerai.eu/${lang}`);
+      const ld = blocks.find((b) => b["@type"] === "FAQPage");
+      expect(ld.mainEntity).toHaveLength(faq.length);
+      expect(ld.mainEntity[0]["@type"]).toBe("Question");
+      expect(ld.mainEntity[0].acceptedAnswer.text).toBe(faq[0].a);
+    }
+    expect(await read("bg/catalog/index.html")).not.toContain("FAQPage");
+  });
+
+  it("writes llms.txt with both languages, key pages and the sitemap link", async () => {
+    const txt = await read("llms.txt");
+    expect(txt.startsWith("# BG Promos\n")).toBe(true);
+    expect(txt).toMatch(/\n> /);
+    expect(txt).toContain("(https://promos.centerai.eu/bg)");
+    expect(txt).toContain("(https://promos.centerai.eu/ru)");
+    expect(txt).toContain("https://promos.centerai.eu/bg/brochures");
+    expect(txt).toContain("https://promos.centerai.eu/ru/legal/privacy");
+    expect(txt).toContain("https://t.me/promoseubot");
+    expect(txt).toContain("https://promos.centerai.eu/sitemap.xml");
+    expect(txt).toContain("METRO");
+    expect(txt).toContain("1,95583");
   });
 
   it("category page is in the right language with its own canonical", async () => {

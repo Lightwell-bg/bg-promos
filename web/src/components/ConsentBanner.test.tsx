@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ConfigProvider, FALLBACK_CONFIG } from "../data/ConfigContext";
 import { LangProvider } from "../i18n/LangContext";
 import { noopAnalytics, setAnalytics } from "../platform/analytics";
-import { resetConsentCache } from "../platform/consent";
+import { CONSENT_VERSION, resetConsentCache } from "../platform/consent";
 import { prefs } from "../platform/prefs";
 import { AnalyticsGate } from "./AnalyticsGate";
 import { ConsentBanner } from "./ConsentBanner";
@@ -57,7 +57,7 @@ describe("ConsentBanner + AnalyticsGate", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
       vi.setSystemTime(new Date("2026-01-01T00:00:00Z"));
-      prefs.set("consent", { choice: "granted", at: Date.now() });
+      prefs.set("consent", { choice: "granted", at: Date.now(), version: CONSENT_VERSION });
       resetConsentCache();
       setup("G-ABC123");
       expect(document.querySelector("section[aria-label]")).toBeNull();

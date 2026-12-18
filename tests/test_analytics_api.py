@@ -83,6 +83,24 @@ def test_config_exposes_clarity_and_flag(settings):
     assert client.get("/api/v1/config").json()["clarity_id"] is None
 
 
+def test_config_exposes_yandex_metrika_id(settings):
+    client, _, _ = make(settings, yandex_metrika_id="12345678")
+    assert client.get("/api/v1/config").json()["yandex_metrika_id"] == "12345678"
+    client, _, _ = make(settings)
+    assert client.get("/api/v1/config").json()["yandex_metrika_id"] is None
+    client, _, _ = make(settings, yandex_metrika_id='1"><script>')
+    assert client.get("/api/v1/config").json()["yandex_metrika_id"] is None
+
+
+def test_yandex_metrika_id_validation_in_loader(tmp_path):
+    from bg_promos.config import clean_metrika_id
+
+    assert clean_metrika_id(" 123 ") == "123"
+    assert clean_metrika_id("") == ""
+    assert clean_metrika_id("abc") == ""
+    assert clean_metrika_id("12a") == ""
+
+
 def test_analytics_disabled(settings):
     client, _, _ = make(settings, analytics_enabled=False)
     assert client.get("/api/v1/config").json()["analytics_enabled"] is False

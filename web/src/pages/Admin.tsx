@@ -24,6 +24,7 @@ import { setRobotsNoindex, setTitle } from "../platform/document";
 import styles from "./Admin.module.css";
 import { CHART_METRICS, TrendChart, type ChartMetric } from "./admin/Charts";
 import { Collection } from "./admin/Collection";
+import { Settings } from "./admin/Settings";
 import { ErrorsPanel, EmptyRow, FunnelPanel, KpiCards, PlatformsPanel, SourcesPanel } from "./admin/Panels";
 import {
   NO_SOURCE,
@@ -591,7 +592,7 @@ export function Admin() {
   }, []);
   const [userId, setUserId] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [tab, setTab] = useState<"stats" | "collection">("stats");
+  const [tab, setTab] = useState<"stats" | "collection" | "settings">("stats");
 
   useEffect(() => {
     setTitle("Статистика");
@@ -653,6 +654,7 @@ export function Admin() {
                     [
                       ["stats", "Статистика"],
                       ["collection", "Сбор данных"],
+                      ["settings", "Настройки"],
                     ] as const
                   ).map(([id, label]) => (
                     <button
@@ -668,6 +670,8 @@ export function Admin() {
                 </div>
                 {tab === "collection" ? (
                   <Collection onAuthLost={authLost} />
+                ) : tab === "settings" ? (
+                  <Settings onAuthLost={authLost} />
                 ) : (
                   <Dashboard
                     query={query}
