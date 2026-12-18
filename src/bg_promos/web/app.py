@@ -21,6 +21,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 
 from ..config import Settings, load
+from ..sources.metro_brochures import BrochureFileCache
 from .analytics_api import AnalyticsService, build_router, install_access_log_filter
 from .catalog import CatalogCache, build_meta
 from .collection_api import build_collection_router
@@ -135,8 +136,15 @@ def create_app(
             return JSONResponse({"detail": "database unavailable"}, status_code=503)
         return JSONResponse(body, headers={"Cache-Control": "no-cache"})
 
+    metro_cache = BrochureFileCache(settings.metro_brochures_path)
+
     @app.get("/api/v1/config")
     def config() -> JSONResponse:
+        try:
+            metro = metro_cache.get(now().astimezone(settings.tz).date())
+        except Exception:
+            log.exception("METRO brochures unavailable")
+            metro = {}
         return JSONResponse(
             {
                 "ga4_id": settings.ga4_id or None,
@@ -146,6 +154,7 @@ def create_app(
                 "operator": settings.operator,
                 "site_url": settings.site_url,
                 "brochures": dict(settings.brochure_urls),
+                "extra_brochures": {"metro": metro} if metro else {},
                 "report_enabled": reports.enabled,
                 "telegram_bot": settings.bot_username or None,
             },

@@ -241,5 +241,17 @@
   "cart.import.created": "Създадена е нова количка „Получена по връзка“ — вашата количка е запазена",
   "cart.import.existing": "Тази количка вече е отворена",
   "cart.import.nothing": "Връзката не съдържа налични продукти",
-  "cart.import.missing": "{n} продукта вече не са в промоция и не са добавени"
+  "cart.import.missing": "{n} продукта вече не са в промоция и не са добавени",
+  "brochures.metro.title": "METRO",
+  "brochures.metro.kind.hrani": "Хранителни стоки",
+  "brochures.metro.kind.nehranitelni": "Нехранителни стоки",
+  "brochures.metro.kind.komplekti": "Комплекти",
+  "brochures.metro.kind.koledni": "Коледни предложения",
+  "brochures.metro.kind.koleda": "Коледа",
+  "brochures.metro.kind.hazdravici": "Поздравителни оферти",
+  "brochures.metro.kind.tehnika": "Техника",
+  "brochures.metro.kind.other": "Брошура",
+  "brochures.metro.note": "METRO е магазин за притежатели на карта; цените в брошурите може да са без ДДС. Цените на METRO не са включени в търсенето и количката. Източник:",
+  "brochures.metro.source": "{source}",
+  "home.metro": "METRO ({n})"
 }

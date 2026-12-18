@@ -49,6 +49,10 @@ data/             (git-ignored) SQLite db, raw archive, JSON export
 
 Details, field mapping and risks: [docs/SOURCES.md](docs/SOURCES.md).
 
+### METRO brochures
+
+METRO is shown as a list of current brochure PDFs only: no prices, and it is not part of search, the catalog or the cart. The source is the katalozi.bg aggregator (`https://katalozi.bg/supermarketi/metro/`) because metro.bg blocks bots. The settings live in the `[metro_brochures]` section of `config.ini`: `enabled`, `url`, `refresh_hours`. The list is refreshed automatically at the end of `collect` when it is older than 12 hours (`refresh_hours`). Manual refresh: `docker compose run --rm -T collector brochures`. The list is served in `extra_brochures` of `/api/v1/config` and shown on the "Brochures" page. No new environment variables.
+
 ## Stage 2: public API and PWA
 
 Architecture:

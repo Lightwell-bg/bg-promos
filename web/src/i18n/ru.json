@@ -241,5 +241,17 @@
   "cart.import.created": "Создана новая корзина «Получена по ссылке» — ваша корзина сохранена",
   "cart.import.existing": "Эта корзина уже открыта",
   "cart.import.nothing": "В ссылке нет доступных товаров",
-  "cart.import.missing": "{n} товаров больше нет в акции, они не добавлены"
+  "cart.import.missing": "{n} товаров больше нет в акции, они не добавлены",
+  "brochures.metro.title": "METRO",
+  "brochures.metro.kind.hrani": "Продукты питания",
+  "brochures.metro.kind.nehranitelni": "Непродовольственные товары",
+  "brochures.metro.kind.komplekti": "Комплекты",
+  "brochures.metro.kind.koledni": "Рождественские предложения",
+  "brochures.metro.kind.koleda": "Рождество",
+  "brochures.metro.kind.hazdravici": "Праздничные предложения",
+  "brochures.metro.kind.tehnika": "Техника",
+  "brochures.metro.kind.other": "Брошюра",
+  "brochures.metro.note": "METRO — магазин для владельцев карты; цены в брошюрах могут быть без НДС. Цены METRO не входят в поиск и корзину. Источник:",
+  "brochures.metro.source": "{source}",
+  "home.metro": "METRO ({n})"
 }

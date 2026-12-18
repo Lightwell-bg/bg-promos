@@ -26,3 +26,8 @@
   background: var(--chain-billa);
   color: var(--chain-billa-text);
 }
+
+.metro {
+  background: #003c7e;
+  color: #fff;
+}

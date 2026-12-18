@@ -49,6 +49,10 @@ data/             (в .gitignore) база SQLite, архив сырых отв�
 
 Подробности, соответствие полей и риски: [docs/SOURCES.md](docs/SOURCES.md).
 
+### Брошюры METRO
+
+METRO показывается только списком актуальных брошюр (PDF): без цен, не участвует в поиске, каталоге и корзине. Источник — агрегатор katalozi.bg (`https://katalozi.bg/supermarketi/metro/`), потому что metro.bg блокирует ботов. Настройки — секция `[metro_brochures]` в `config.ini`: `enabled`, `url`, `refresh_hours`. Список обновляется автоматически в конце `collect`, если он старше 12 часов (`refresh_hours`). Ручное обновление: `docker compose run --rm -T collector brochures`. Список отдаётся в поле `extra_brochures` ответа `/api/v1/config` и показывается на странице «Брошюры». Новых переменных окружения нет.
+
 ## Этап 2: публичный API и PWA
 
 Архитектура:

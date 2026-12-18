@@ -10,6 +10,7 @@ import { compareOffers } from "../domain/filters";
 import { newOffers } from "../domain/newOffers";
 import { CHAIN_IDS, CHAIN_NAMES, type ChainId, type Offer } from "../domain/types";
 import { useBrochureLinks } from "../hooks/useBrochureLinks";
+import { useMetroBrochures } from "../hooks/useMetroBrochures";
 import { useLang, useT } from "../i18n/LangContext";
 import { track } from "../platform/analytics";
 import { openExternal } from "../platform/openExternal";
@@ -25,6 +26,7 @@ export function Home() {
   const lang = useLang();
   const { catalog, offers, today, state } = useCatalog();
   const brochures = useBrochureLinks();
+  const metro = useMetroBrochures();
   const [chain, setChain] = useState<ChainPref>(() => prefs.get<ChainPref>("chain", "all"));
 
   function pickChain(c: ChainPref) {
@@ -141,7 +143,7 @@ export function Home() {
       {rail(t("home.rail.ending"), rails.ending, `/${lang}/catalog?sort=ending&ends=3${chainQ}`)}
       {rail(t("home.rail.new"), rails.fresh, `/${lang}/catalog${chainQ ? `?${chainQ.slice(1)}` : ""}`)}
 
-      {brochures.length > 0 && (
+      {(brochures.length > 0 || metro.items.length > 0) && (
         <section className={styles.section}>
           <h2 className={styles.sectionTitle}>{t("home.brochures")}</h2>
           <div className={styles.pills}>
@@ -161,6 +163,11 @@ export function Home() {
                 {CHAIN_NAMES[b.chain]}
               </a>
             ))}
+            {metro.items.length > 0 && (
+              <Link to={`/${lang}/brochures`} className={styles.secondaryBtn} data-testid="home-metro-card">
+                {t("home.metro", { n: metro.items.length })}
+              </Link>
+            )}
           </div>
         </section>
       )}

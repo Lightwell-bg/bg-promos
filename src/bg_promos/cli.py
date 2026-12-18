@@ -9,6 +9,7 @@ from collections.abc import Sequence
 
 from . import config
 from .pipeline import CHAINS, collect
+from .sources import metro_brochures
 from .storage import Storage
 
 log = logging.getLogger("bg_promos")
@@ -28,6 +29,7 @@ def _build_parser() -> argparse.ArgumentParser:
         help="save offers even when the completeness thresholds fail (count must be > 0)",
     )
 
+    sub.add_parser("brochures", help="refresh the METRO brochure list now (no prices)")
     sub.add_parser("export", help="regenerate the JSON files from the database")
     sub.add_parser("stats", help="show last runs per chain")
     return parser
@@ -67,10 +69,23 @@ def main(argv: Sequence[str] | None = None) -> int:
     for noisy in ("httpx", "httpcore"):  # per-request INFO lines add nothing over our own logs
         logging.getLogger(noisy).setLevel(logging.WARNING)
     if args.command == "collect":
-        return collect(
+        code = collect(
             settings, chains=args.chain, scheduled=args.scheduled, export=not args.no_export,
             accept_suspicious=args.accept_suspicious,
         )
+        # Side task after collection: never changes the exit code (refresh() swallows its own errors)
+        try:
+            metro_brochures.refresh(settings)
+        except Exception:
+            log.exception("METRO brochures refresh failed")
+        return code
+    if args.command == "brochures":
+        if not settings.metro_enabled:
+            sys.stdout.write("METRO brochures are disabled in config.ini\n")
+            return 0
+        count = metro_brochures.refresh(settings, force=True)
+        sys.stdout.write(f"METRO brochures: {count or 0} item(s)\n")
+        return 0 if count else 1
     if args.command == "export":
         from .export import export_all
 

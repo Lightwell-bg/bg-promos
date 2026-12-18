@@ -88,6 +88,19 @@ export interface Catalog {
   offers: Offer[];
 }
 
+export interface ExtraBrochureItem {
+  kind: string;
+  url: string;
+  valid_from?: string | null;
+  valid_to?: string | null;
+}
+
+export interface ExtraBrochureGroup {
+  source?: string;
+  source_url?: string;
+  items?: ExtraBrochureItem[];
+}
+
 export interface AppConfig {
   ga4_id: string | null;
   /** Microsoft Clarity project id; empty/absent = Clarity disabled. */
@@ -98,6 +111,8 @@ export interface AppConfig {
   operator: string;
   site_url: string;
   brochures: Partial<Record<ChainId, string>>;
+  /** Extra brochure-only sources (METRO); absent on old servers. Not a ChainId. */
+  extra_brochures?: Record<string, ExtraBrochureGroup>;
   report_enabled: boolean;
   /** Public bot username (no @) for t.me/<bot>?startapp= share links; null = not configured. */
   telegram_bot: string | null;

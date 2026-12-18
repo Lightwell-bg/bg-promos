@@ -70,6 +70,14 @@ class Settings:
     admin_cookie_secure: bool = True
     analytics_secret: str = ""
     admin_password: str = ""
+    # ---- METRO brochure list (no prices; katalozi.bg aggregator) ----
+    metro_enabled: bool = True
+    metro_url: str = "https://katalozi.bg/supermarketi/metro/"
+    metro_refresh_hours: float = 12.0
+
+    @property
+    def metro_brochures_path(self) -> Path:
+        return self.data_dir / "metro_brochures.json"
 
     @property
     def analytics_db_path(self) -> Path:
@@ -146,8 +154,13 @@ def load(path: str | os.PathLike[str] | None = None) -> Settings:
     def section(name: str) -> dict[str, str]:
         return {k: v.strip() for k, v in cp[name].items() if v.strip()} if name in cp else {}
 
+    mb = cp["metro_brochures"] if "metro_brochures" in cp else {}
+
     return Settings(
         data_dir=data_dir,
+        metro_enabled=(mb.get("enabled", "true").strip().lower() not in ("false", "0", "no", "off")) if mb else True,
+        metro_url=(mb.get("url", "").strip() if mb else "") or defaults.metro_url,
+        metro_refresh_hours=float(mb.get("refresh_hours", "").strip() or defaults.metro_refresh_hours) if mb else defaults.metro_refresh_hours,
         site_url=web_str("site_url", defaults.site_url),
         cors_origins=web_list("cors_origins", defaults.cors_origins),
         ga4_id=web_str("ga4_id", ""),

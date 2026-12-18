@@ -29,7 +29,12 @@
    python -m bg_promos stats
    head -c 600 data/export/offers_current.json
    ```
-7. Запустить тесты:
+7. Необязательно: обновить список брошюр METRO вручную (без цен; обычно обновляется сам после `collect`). На VPS: `docker compose run --rm -T collector brochures`, локально:
+   ```bash
+   python -m bg_promos brochures
+   ```
+   В конце должна появиться строка вида `METRO brochures: 7 item(s)`.
+8. Запустить тесты:
    ```bash
    pytest -q
    ```
