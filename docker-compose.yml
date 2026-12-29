@@ -34,7 +34,9 @@ services:
       start_period: 15s
 
   # Public Telegram bot @promoseubot (long polling, no ports, no webhook). Empty
-  # PROMOS_BOT_TOKEN = exit 0 and stays stopped; crashes restart (on-failure).
+  # PROMOS_BOT_TOKEN = exit 0 and Docker retries about once a minute (harmless): without a
+  # token do not start this service, or run `docker compose stop bot`.
+  # unless-stopped: comes back after a crash and after a server reboot.
   # Only ONE polling instance per token may run: stop local runs first.
   bot:
     build: .
@@ -44,7 +46,7 @@ services:
     volumes:
       - ./data:/app/data
       - ./config.ini:/app/config.ini:ro
-    restart: on-failure
+    restart: unless-stopped
     logging:
       driver: json-file
       options:
