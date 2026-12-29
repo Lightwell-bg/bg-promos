@@ -53,6 +53,10 @@ data/             (в .gitignore) база SQLite, архив сырых отв�
 
 METRO показывается только списком актуальных брошюр (PDF): без цен, не участвует в поиске, каталоге и корзине. Источник — агрегатор katalozi.bg (`https://katalozi.bg/supermarketi/metro/`), потому что metro.bg блокирует ботов. Настройки — секция `[metro_brochures]` в `config.ini`: `enabled`, `url`, `refresh_hours`. Список обновляется автоматически в конце `collect`, если он старше 12 часов (`refresh_hours`). Ручное обновление: `docker compose run --rm -T collector brochures`. Список отдаётся в поле `extra_brochures` ответа `/api/v1/config` и показывается на странице «Брошюры». Новых переменных окружения нет.
 
+### Вставки BGINFO Customs
+
+Статичные вставки собственного проекта владельца «BGINFO Customs» (таможенные правила, лимиты и расчёт стоимости покупок при поездках Турция <-> Болгария): бот [@bgcustomsbot](https://t.me/bgcustomsbot) и сайт <https://customs.bginfo.eu>. Показываются на главной, на странице «Брошюры», в непустой корзине, а также в ответах бота на `/start` (кнопка) и `/help`. Сторонней рекламы нет. Ссылки: `web/src/components/SisterPromo.tsx` (приложение) и `src/bg_promos/bot/keyboards.py` (кнопка бота); тексты: ключи `promo.customs.*` в `web/src/i18n/ru.json` и `bg.json`, `src/bg_promos/bot/texts.py` (бот). Новых переменных окружения нет.
+
 ## Этап 2: публичный API и PWA
 
 Архитектура:

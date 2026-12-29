@@ -6,6 +6,7 @@ import { EmptyState } from "../components/EmptyState";
 import { TrashIcon } from "../components/Icons";
 import { OfferImage } from "../components/OfferImage";
 import { QtyStepper } from "../components/QtyStepper";
+import { SisterPromo } from "../components/SisterPromo";
 import { useCart } from "../data/CartContext";
 import { useCatalog } from "../data/CatalogContext";
 import { WeightStepper } from "../components/WeightStepper";
@@ -518,6 +519,10 @@ export function Cart() {
         {summary.excluded > 0 && <p className={styles.excluded}>{t("cart.excluded", { n: summary.excluded })}</p>}
         {usesCard && <p className={styles.disclaimer}>{t("cart.cardPrices")}</p>}
         <p className={styles.disclaimer}>{t("cart.disclaimer")}</p>
+      </div>
+
+      <div className={page.section}>
+        <SisterPromo place="cart" />
       </div>
 
       {listDialog}

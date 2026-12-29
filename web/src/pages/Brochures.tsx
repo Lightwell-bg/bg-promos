@@ -1,5 +1,6 @@
 import { ChainBadge } from "../components/ChainBadge";
 import { MetroBadge } from "../components/MetroBadge";
+import { SisterPromo } from "../components/SisterPromo";
 import { formatDayMonth } from "../domain/dates";
 import { useMetroBrochures } from "../hooks/useMetroBrochures";
 import { ExternalIcon } from "../components/Icons";
@@ -99,6 +100,9 @@ export function Brochures() {
           </p>
         </section>
       )}
+      <div className={styles.section}>
+        <SisterPromo place="brochures" />
+      </div>
     </div>
   );
 }

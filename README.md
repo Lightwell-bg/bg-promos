@@ -53,6 +53,10 @@ Details, field mapping and risks: [docs/SOURCES.md](docs/SOURCES.md).
 
 METRO is shown as a list of current brochure PDFs only: no prices, and it is not part of search, the catalog or the cart. The source is the katalozi.bg aggregator (`https://katalozi.bg/supermarketi/metro/`) because metro.bg blocks bots. The settings live in the `[metro_brochures]` section of `config.ini`: `enabled`, `url`, `refresh_hours`. The list is refreshed automatically at the end of `collect` when it is older than 12 hours (`refresh_hours`). Manual refresh: `docker compose run --rm -T collector brochures`. The list is served in `extra_brochures` of `/api/v1/config` and shown on the "Brochures" page. No new environment variables.
 
+### BGINFO Customs cross-promo
+
+Static inserts for the owner's sister project "BGINFO Customs" (customs rules, allowances and purchase cost calculation for Turkey <-> Bulgaria trips): the bot [@bgcustomsbot](https://t.me/bgcustomsbot) and the site <https://customs.bginfo.eu>. Shown on the home page, on "Brochures", in a non-empty cart, and in the bot's `/start` (button) and `/help`. No third-party ads. Links: `web/src/components/SisterPromo.tsx` (app) and `src/bg_promos/bot/keyboards.py` (bot button); texts: `promo.customs.*` in `web/src/i18n/ru.json` and `bg.json`, `src/bg_promos/bot/texts.py` (bot). No new environment variables.
+
 ## Stage 2: public API and PWA
 
 Architecture:

@@ -1,0 +1,57 @@
+/* Same look as .linkCard in pages/Page.module.css. */
+.card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 72px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.logo {
+  flex: 0 0 56px;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-sm);
+}
+
+.body {
+  flex: 1;
+  /* lets long words wrap instead of widening the page at 320 px */
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+
+.label {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.title {
+  font-weight: 700;
+}
+
+.desc {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.card svg {
+  flex: 0 0 auto;
+}
+
+.site {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 14px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}

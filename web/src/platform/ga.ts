@@ -16,6 +16,7 @@ export const EVENT_MAP: Record<string, { name: string; params: Record<string, st
   outbound_source_click: { name: "outbound_source_click", params: { chain: "chain", product: "is_product" } },
   source_click: { name: "outbound_source_click", params: { chain: "chain", product: "is_product" } },
   brochure_click: { name: "brochure_click", params: { chain: "chain" } },
+  promo_click: { name: "promo_click", params: { project: "project", place: "place", target: "target" } },
   share: { name: "share", params: { chain: "chain" } },
   lang_switch: { name: "lang_switch", params: { lang: "lang" } },
   install_prompt_shown: { name: "install_prompt_shown", params: { platform: "platform" } },

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { EmptyState } from "../components/EmptyState";
 import { OfferCard } from "../components/OfferCard";
 import { HomeSkeleton } from "../components/Skeleton";
+import { SisterPromo } from "../components/SisterPromo";
 import { SearchIcon } from "../components/Icons";
 import { useCatalog } from "../data/CatalogContext";
 import { daysLeft, status } from "../domain/dates";
@@ -144,6 +145,10 @@ export function Home() {
       </section>
 
       {rail(t("home.rail.ending"), rails.ending, `/${lang}/catalog?sort=ending&ends=3${chainQ}`)}
+      <div className={styles.section}>
+        <SisterPromo place="home" />
+      </div>
+
       {rail(t("home.rail.new"), rails.fresh, `/${lang}/catalog${chainQ ? `?${chainQ.slice(1)}` : ""}`)}
 
       {(brochures.length > 0 || metro.items.length > 0) && (

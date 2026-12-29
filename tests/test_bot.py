@@ -60,7 +60,8 @@ def test_start_text_exact():
 
 def test_keyboards():
     b = buttons(keyboards.start_keyboard(URL))
-    assert [x.text for x in b] == [texts.BTN_OPEN, texts.BTN_IOS, texts.BTN_ANDROID]
+    assert [x.text for x in b] == [texts.BTN_OPEN, texts.BTN_IOS, texts.BTN_ANDROID, texts.BTN_CUSTOMS]
+    assert b[3].url == "https://t.me/bgcustomsbot?start=bgpromos_bot"
     assert b[0].web_app.url == URL
     assert b[1].callback_data == "install:ios"
     assert b[2].callback_data == "install:android"
@@ -89,7 +90,7 @@ async def test_start_uses_answer_not_photo():
     msg.answer.assert_awaited_once()
     msg.answer_photo.assert_not_called()
     assert msg.answer.await_args.args[0] == texts.START
-    assert len(buttons(msg.answer.await_args.kwargs["reply_markup"])) == 3
+    assert len(buttons(msg.answer.await_args.kwargs["reply_markup"])) == 4
 
 
 @sync
@@ -105,6 +106,7 @@ async def test_app_install_help():
     text = m.answer.await_args.args[0]
     assert "/start" in text and "/app" in text and "/install" in text and "/help" in text
     assert "отдельно" in text
+    assert "BGINFO Customs" in text and "@bgcustomsbot" in text
     assert text.endswith(
         "ℹ️ При /start бот сохраняет ваш Telegram ID, имя и источник перехода для статистики. "
         "Подробнее: https://promos.centerai.eu/ru/legal/privacy"

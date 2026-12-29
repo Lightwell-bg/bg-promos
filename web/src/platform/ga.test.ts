@@ -132,6 +132,13 @@ describe("google analytics + consent", () => {
     expect(mapEvent("toString")).toBeNull();
   });
 
+  it("mapEvent forwards the cross-promo click", () => {
+    expect(mapEvent("promo_click", { project: "customs", place: "home", target: "bot", url: "x" })).toEqual({
+      name: "promo_click",
+      params: { project: "customs", place: "home", target: "bot" },
+    });
+  });
+
   it("deleteGaCookies removes _ga_* too", () => {
     document.cookie = "_ga_ABC=1; path=/";
     deleteGaCookies(document, "localhost");

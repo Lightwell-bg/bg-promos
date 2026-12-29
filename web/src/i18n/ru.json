@@ -147,7 +147,7 @@
   "legal.cookies": "Политика cookies",
   "legal.terms": "Условия использования",
   "legal.contacts": "Контакты",
-  "legal.updated": "Последнее обновление: 18.10.2026",
+  "legal.updated": "Последнее обновление: 29.12.2026",
   "legal.contactReport": "Форма сообщения об ошибке",
   "consent.title": "Аналитика",
   "consent.text": "С вашего согласия мы используем аналитику (GA4, Microsoft Clarity, Яндекс Метрику и внутреннюю статистику), чтобы понимать, как используется приложение. Без согласия ничего не отправляется и ничего внешнего не загружается. Выбор можно изменить в любой момент.",
@@ -253,5 +253,9 @@
   "brochures.metro.kind.other": "Брошюра",
   "brochures.metro.note": "METRO — магазин для владельцев карты; цены в брошюрах могут быть без НДС. Цены METRO не входят в поиск и корзину. Источник:",
   "brochures.metro.source": "{source}",
-  "home.metro": "METRO ({n})"
+  "home.metro": "METRO ({n})",
+  "promo.customs.label": "Наш проект",
+  "promo.customs.title": "Едете в Турцию за покупками?",
+  "promo.customs.desc": "BGINFO Customs: таможенные правила, лимиты и расчёт стоимости покупок. Откроется в Telegram.",
+  "promo.customs.site": "Открыть на сайте customs.bginfo.eu"
 }

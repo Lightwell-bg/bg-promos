@@ -23,6 +23,7 @@ BTN_OPEN = "🛒 Открыть BG Promos"
 BTN_IOS = "🍏 Установка на iPhone"
 BTN_ANDROID = "🤖 Установка на Android"
 BTN_BACK = "⬅️ Назад"
+BTN_CUSTOMS = "🛃 Таможня: Турция ↔ Болгария"
 
 CART_NOTE = (
     "ℹ️ Корзина в установленном приложении (сайте/PWA) и в Telegram Mini App "
@@ -43,6 +44,8 @@ def help_text(url: str) -> str:
         "/app — открыть приложение\n"
         "/install — установка на телефон\n"
         "/help — справка\n\n"
+        "🛃 Наш проект <b>BGINFO Customs</b> — таможенные правила, лимиты и расчёт покупок "
+        "при поездках между Турцией и Болгарией: @bgcustomsbot\n\n"
         "ℹ️ При /start бот сохраняет ваш Telegram ID, имя и источник перехода для "
         f"статистики. Подробнее: {privacy}"
     )
